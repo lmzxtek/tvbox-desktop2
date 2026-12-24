@@ -1355,11 +1355,19 @@
 }
 
 .live-search .input {
+  flex: 1;
+  min-width: 0;
   height: 30px;
   padding: 0;
   border: none;
   background: transparent;
   font-size: 13px;
+}
+
+.live-search .search-clear {
+  position: static;
+  transform: none;
+  flex-shrink: 0;
 }
 
 .live-search .input:focus {

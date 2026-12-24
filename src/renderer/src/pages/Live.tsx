@@ -68,6 +68,7 @@ export function Live(): JSX.Element {
   const stageWrapRef = useRef<HTMLDivElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
   const artRef = useRef<ReturnType<typeof createArt> | null>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
 
   const liveSourceCount = sources.reduce((sum, s) => sum + s.liveCount, 0)
 
@@ -415,11 +416,26 @@ export function Live(): JSX.Element {
             <div className="live-search">
               <Icon name="search" size={14} />
               <input
+                ref={searchRef}
                 className="input"
                 placeholder="搜频道名"
                 value={kw}
                 onChange={(e) => setKw(e.target.value)}
               />
+              {kw ? (
+                <button
+                  type="button"
+                  className="search-clear"
+                  aria-label="清空频道搜索"
+                  title="清空"
+                  onClick={() => {
+                    setKw('')
+                    searchRef.current?.focus()
+                  }}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              ) : null}
             </div>
             <div className="live-group-list">
               {groups.map((g) => (
