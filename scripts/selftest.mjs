@@ -525,6 +525,52 @@ check('原生全屏时 Toast 显示在播放器上方', enteredFullscreen === tr
 })()`, (value) => value === true, 5000), true)
 if (enteredFullscreen === true) await evalJs('document.exitFullscreen()')
 
+// 播完自动连播下一集（3s 倒计时取消/立即播放）与弹幕剧目绑定持久化/解除绑定
+await evalJs("[...document.querySelectorAll('.player-bar button')].find(b => b.textContent.includes('上一集'))?.click()")
+await waitFor("location.hash.endsWith('/1') && Boolean(document.querySelector('video'))", (v) => v === true, 8000)
+await sleep(200)
+await evalJs("document.querySelector('video')?.dispatchEvent(new Event('ended'))")
+check('播完后在播放器内显示 3 秒自动连播倒计时浮层', await waitFor(
+  "Boolean(document.querySelector('.art-video-player .player-next-toast')?.textContent?.includes('后播放下一集'))",
+  (v) => v === true,
+  3000
+), true)
+await evalJs("[...document.querySelectorAll('.player-next-toast button')].find(b => b.textContent.trim() === '取消')?.click()")
+await sleep(100)
+check('点击取消后收起连播倒计时并留在当前集', await evalJs("!document.querySelector('.player-next-toast') && location.hash.endsWith('/1')"), true)
+await evalJs("document.querySelector('video')?.dispatchEvent(new Event('ended'))")
+await waitFor("Boolean(document.querySelector('.player-next-toast'))", (v) => v === true, 3000)
+await evalJs("[...document.querySelectorAll('.player-next-toast button')].find(b => b.textContent.trim() === '立即播放')?.click()")
+check('点击立即播放后跳转至下一集', await waitFor("location.hash.endsWith('/2')", (v) => v === true, 5000), true)
+
+await evalJs("localStorage.removeItem('tvbox_danmaku_locks')")
+await evalJs("[...document.querySelectorAll('.player-bar button')].find(b => b.textContent.trim().startsWith('弹幕'))?.click()")
+await waitFor("Boolean(document.querySelector('.modal-card .episode'))", (v) => v === true, 8000)
+await evalJs("(document.querySelector('.modal-card .episode.active') || document.querySelector('.modal-card .episode'))?.click()")
+check('手动选集后持久化弹幕剧目绑定至 localStorage', await waitFor(
+  "Object.keys(JSON.parse(localStorage.getItem('tvbox_danmaku_locks') || '{}')).length === 1",
+  (v) => v === true,
+  5000
+), true)
+await sleep(120)
+if (!(await evalJs("Boolean(document.querySelector('.modal-card'))"))) {
+  await evalJs("[...document.querySelectorAll('.player-bar button')].find(b => b.textContent.trim().startsWith('弹幕'))?.click()")
+  await waitFor("Boolean(document.querySelector('.modal-card'))", (v) => v === true, 5000)
+}
+check('弹幕弹窗展示已绑定剧目与解除绑定按钮', await waitFor(
+  "Boolean([...document.querySelectorAll('.modal-card button')].find(b => b.textContent.trim() === '解除绑定'))",
+  (v) => v === true,
+  5000
+), true)
+await evalJs("[...document.querySelectorAll('.modal-card button')].find(b => b.textContent.trim() === '解除绑定')?.click()")
+check('解除绑定后清空 localStorage 记录并隐藏提示', await waitFor(
+  "Object.keys(JSON.parse(localStorage.getItem('tvbox_danmaku_locks') || '{}')).length === 0 && ![...document.querySelectorAll('.modal-card button')].some(b => b.textContent.trim() === '解除绑定')",
+  (v) => v === true,
+  3000
+), true)
+await evalJs("document.querySelector('.modal-card .modal-head button')?.click()")
+await sleep(100)
+
 check(
   '搜索 / 详情 / 播放全程没有 JS 异常',
   pageErrors.filter((e) => !/hls|manifest|frag|MEDIA_ERR|视频|网络/i.test(e)),
@@ -916,6 +962,17 @@ check('外部播放器不认的协议会被挡住', /不是受支持的协议/.t
 await goto('#/settings', '设置')
 await evalJs(`[...document.querySelectorAll('.settings-tab')].find((t) => t.textContent.includes('播放与弹幕'))?.click()`)
 await sleep(300)
+const autoPlaySwitch = `(() => {
+  const row = [...document.querySelectorAll('.setting-row')].find((r) => r.textContent.includes('播完自动连播下一集'))
+  return row?.querySelector('button.switch') ?? null
+})()`
+check('设置页存在「播完自动连播下一集」开关且默认开启', await evalJs(`${autoPlaySwitch}?.getAttribute('aria-pressed')`), 'true')
+await evalJs(`${autoPlaySwitch}?.click()`)
+await sleep(250)
+check('关闭自动连播开关后设置落盘为 false', await evalJs("window.api.settings.get().then((s) => s.autoPlayNext)"), false)
+await evalJs(`${autoPlaySwitch}?.click()`)
+await sleep(250)
+check('重新开启自动连播开关后恢复为 true', await evalJs("window.api.settings.get().then((s) => s.autoPlayNext)"), true)
 const adFilterSwitch = `(() => {
   const row = [...document.querySelectorAll('.setting-row')].find((r) => r.textContent.includes('自动过滤插播切片广告'))
   return row?.querySelector('button.switch') ?? null
