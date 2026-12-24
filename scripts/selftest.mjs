@@ -689,6 +689,16 @@ await evalJs(
 )
 const searched = await waitFor("document.querySelectorAll('.live-channel').length", (v) => v >= 2)
 check('搜索频道名能跨分组过滤', searched, 2)
+await evalJs("document.querySelector('.live-search .search-clear')?.click()")
+check(
+  '直播搜索框点击 × 清空关键词并回焦',
+  await waitFor(
+    "(() => { const el = document.querySelector('.live-search input'); return Boolean(el && el.value === '' && document.activeElement === el) })()",
+    (v) => v === true,
+    3000
+  ),
+  true
+)
 
 // ---------- 线路体检 ----------
 // 直播页进分组后 400ms 会自己在后台预热，这里显式跑一遍好断言。
@@ -1303,6 +1313,96 @@ check('从详情页返回聚合搜索页后恢复之前的滚动位置', await w
   3000
 ), (top) => Number(top) >= 350)
 await evalJs("document.getElementById('selftest-search-pad')?.remove()")
+
+// 首页来源面板外部点击/Esc 关闭 & 分类浏览回顶到底按钮
+await goto('#/', '')
+check('首页推荐视图不显示悬浮回顶/到底按钮', await evalJs("Boolean(document.querySelector('.scroll-fab-group'))"), false)
+await evalJs("document.querySelector('.home-top-actions button')?.click()")
+check(
+  '点击首页来源按钮后展开选择面板',
+  await waitFor("Boolean(document.querySelector('.home-source-picker'))", (v) => v === true, 3000),
+  true
+)
+await evalJs("document.querySelector('.page')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))")
+check(
+  '点击面板外部空白后自动收起首页来源面板',
+  await waitFor("!document.querySelector('.home-source-picker')", (v) => v === true, 3000),
+  true
+)
+await evalJs("document.querySelector('.home-top-actions button')?.click()")
+await waitFor("Boolean(document.querySelector('.home-source-picker'))", (v) => v === true, 3000)
+await evalJs("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))")
+check(
+  '按 Esc 后自动收起首页来源面板',
+  await waitFor("!document.querySelector('.home-source-picker')", (v) => v === true, 3000),
+  true
+)
+const hasCatChip = await evalJs("document.querySelectorAll('.home-cat-tabs .chip').length > 1")
+if (hasCatChip) {
+  await evalJs("document.querySelectorAll('.home-cat-tabs .chip')[1]?.click()")
+  check(
+    '首页分类浏览复用悬浮回顶/到底按钮',
+    await waitFor("document.querySelectorAll('.scroll-fab-group .scroll-fab-btn').length === 2", (v) => v === true, 5000),
+    true
+  )
+  await evalJs("document.querySelectorAll('.home-cat-tabs .chip')[0]?.click()")
+  await sleep(100)
+}
+
+// 影视源页：搜索清空 ×、全部禁用 ConfirmModal、批量测试进度与完成提示
+await goto('#/sites', '影视源')
+await evalJs(`(() => {
+  const input = document.querySelector('.filter-bar .search-box input')
+  if (!input) return
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '自检')
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+})()`)
+check(
+  '影视源搜索框输入后显示清空按钮',
+  await waitFor("Boolean(document.querySelector('.filter-bar .search-clear'))", (v) => v === true, 3000),
+  true
+)
+await evalJs("document.querySelector('.filter-bar .search-clear')?.click()")
+check(
+  '影视源搜索框点击 × 清空关键词并回焦',
+  await waitFor(
+    "(() => { const el = document.querySelector('.filter-bar .search-box input'); return Boolean(el && el.value === '' && document.activeElement === el) })()",
+    (v) => v === true,
+    3000
+  ),
+  true
+)
+const enabledBefore = await evalJs("window.api.sites.list().then((l) => l.filter((s) => s.enabled).length)")
+await evalJs("[...document.querySelectorAll('.page-actions button')].find((b) => b.textContent.trim() === '全部禁用')?.click()")
+check(
+  '点击全部禁用弹出 ConfirmModal 确认框',
+  await waitFor(
+    "document.querySelector('.modal-card')?.getAttribute('role') === 'alertdialog'",
+    (v) => v === true,
+    3000
+  ),
+  true
+)
+await evalJs("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))")
+check(
+  '按 Esc 关闭全部禁用确认框且不改变站点启用状态',
+  await waitFor(
+    `!document.querySelector('.modal-card') && window.api.sites.list().then((l) => l.filter((s) => s.enabled).length === ${enabledBefore})`,
+    (v) => v === true,
+    3000
+  ),
+  true
+)
+await evalJs("[...document.querySelectorAll('.page-actions button')].find((b) => b.textContent.includes('测试当前列表'))?.click()")
+check(
+  '并发批量测试完成后弹出汇总提示并恢复按钮文案',
+  await waitFor(
+    "(() => { const toast = [...document.querySelectorAll('.toast')].some((t) => /测试完成|没有可测试/.test(t.textContent || '')); const idle = [...document.querySelectorAll('.page-actions button')].some((b) => b.textContent.includes('测试当前列表')); return toast && idle })()",
+    (v) => v === true,
+    15000
+  ),
+  true
+)
 
 const failed = checks.filter((c) => !c.pass)
 console.log(`\n结果：${checks.length - failed.length}/${checks.length} 通过`)
