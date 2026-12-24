@@ -51,14 +51,6 @@ const providerMap = new Map<NetdiskProviderId, NetdiskProvider>(
   PROVIDERS.map((p) => [p.id, p])
 )
 
-export function registerProvider(provider: NetdiskProvider): void {
-  providerMap.set(provider.id, provider)
-}
-
-export function getProvider(id: NetdiskProviderId): NetdiskProvider | undefined {
-  return providerMap.get(id)
-}
-
 export function matchShareUrls(urls: string[]): ShareRef[] {
   const seen = new Set<string>()
   const refs: ShareRef[] = []

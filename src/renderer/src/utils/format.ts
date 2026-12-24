@@ -25,13 +25,6 @@ export function watchPercent(item: { position: number; duration: number }): numb
   return Math.min(100, Math.max(0, Math.round((item.position / item.duration) * 100)))
 }
 
-/** 截断长文本，保留头尾，中间用省略号 */
-export function ellipsis(text: string, head = 42, tail = 18): string {
-  if (!text) return ''
-  if (text.length <= head + tail + 3) return text
-  return `${text.slice(0, head)}…${text.slice(-tail)}`
-}
-
 export function formatBytes(bytes?: number): string {
   if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return ''
   const units = ['B', 'KB', 'MB', 'GB', 'TB']

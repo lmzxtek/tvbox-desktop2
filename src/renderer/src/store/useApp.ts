@@ -314,64 +314,6 @@ export function mergeResults(
   return { merged, hidden }
 }
 
-/**
- * 详情页用的「同一部影片的全部片源」。
- *
- * 直接用搜索结果里归一化片名相同的条目，并保证当前正在看的这一条在里面
- * （即使它的片名和搜索结果差几个字，也不会把自己弄丢）。
- */
-export function findSourceGroup(
-  results: SiteSearchResult[],
-  current: { siteKey: string; vodId: string; vodName: string },
-  siteNames: Map<string, string>
-): Vod[] {
-  const target = normalizeName(current.vodName)
-  const picked = new Map<string, Vod>()
-
-  if (target) {
-    for (const result of results) {
-      for (const vod of result.list) {
-        if (normalizeName(vod.vod_name) !== target) continue
-        const prev = picked.get(vod.siteKey)
-        // 每个站点只留一条：正在看的这条永远保留，其余取信息更全的
-        const isCurrent = vod.siteKey === current.siteKey && vod.vod_id === current.vodId
-        const prevIsCurrent = prev?.vod_id === current.vodId
-        if (!prev || isCurrent || (!prevIsCurrent && scoreCandidate(vod) > scoreCandidate(prev))) {
-          picked.set(vod.siteKey, vod)
-        }
-      }
-    }
-  }
-
-  const out = [...picked.values()]
-
-  // 当前这条即便没出现在搜索结果里（比如直接从收藏点进来），也要在最前面
-  const currentIndex = out.findIndex(
-    (v) => v.siteKey === current.siteKey && v.vod_id === current.vodId
-  )
-  if (currentIndex >= 0) {
-    out.unshift(...out.splice(currentIndex, 1))
-  } else {
-    out.unshift({
-      vod_id: current.vodId,
-      vod_name: current.vodName,
-      vod_pic: '',
-      vod_remarks: '',
-      vod_year: '',
-      vod_area: '',
-      vod_actor: '',
-      vod_director: '',
-      type_name: '',
-      vod_score: '',
-      siteKey: current.siteKey,
-      siteName: siteNames.get(current.siteKey) ?? current.siteKey,
-      sourceId: ''
-    })
-  }
-
-  return out
-}
-
 interface AppState {
   ready: boolean
   info: AppInfo | null

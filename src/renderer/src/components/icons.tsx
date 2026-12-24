@@ -19,7 +19,6 @@ export type IconName =
   | 'refresh'
   | 'plus'
   | 'trash'
-  | 'pencil'
   | 'check'
   | 'close'
   | 'play'
@@ -91,12 +90,6 @@ const PATHS: Record<IconName, JSX.Element> = {
       <path d="M8.5 6V3.5h7V6" />
       <path d="M5.5 6l1 15h11l1-15" />
       <path d="M10 10.5v6M14 10.5v6" />
-    </>
-  ),
-  pencil: (
-    <>
-      <path d="M20.6 7.4a2.6 2.6 0 0 0-3.7-3.7L3.5 17v3.5H7z" />
-      <path d="m16 4.5 3.5 3.5" />
     </>
   ),
   check: <path d="m4.5 12.5 5 5 10-11" />,

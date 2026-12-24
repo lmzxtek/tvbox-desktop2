@@ -64,8 +64,3 @@ export async function flushStore(name?: string): Promise<void> {
     })
   )
 }
-
-/** 供调试与「打开数据目录」使用 */
-export function storePath(name: string): string {
-  return fileOf(name)
-}

@@ -276,22 +276,13 @@ textarea {
   font-weight: 500;
 }
 
-.nav-group-title {
-  font-size: 11px;
-  color: var(--text-4);
-  padding: 14px 10px 6px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .sidebar.collapsed .nav-item {
   justify-content: center;
   padding: 0;
 }
 .sidebar.collapsed .nav-label,
 .sidebar.collapsed .nav-count,
-.sidebar.collapsed .sidebar-name,
-.sidebar.collapsed .nav-group-title {
+.sidebar.collapsed .sidebar-name {
   display: none;
 }
 .sidebar.collapsed .nav-dot {
@@ -598,11 +589,6 @@ textarea {
   border-radius: var(--radius-xs);
 }
 
-.btn-icon {
-  width: 32px;
-  padding: 0;
-}
-
 /* ==========================================================================
    表单
    ========================================================================== */
@@ -634,7 +620,6 @@ textarea {
   gap: 6px;
 }
 
-.field-label,
 .field > label {
   font-size: 12px;
   color: var(--text-2);
@@ -648,12 +633,6 @@ textarea {
 .field-hint {
   font-size: 12px;
   color: var(--text-3);
-}
-
-.row-inline {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-s);
 }
 
 /* 开关 */
@@ -762,34 +741,7 @@ textarea {
   overflow: hidden;
 }
 
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: var(--gap);
-  padding: 14px var(--gap-l);
-  border-bottom: 1px solid var(--border);
-}
-
-.panel-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.panel-body {
-  padding: var(--gap-l);
-}
-
-.panel-body.tight {
-  padding: 0;
-}
-
 /* 统计块 */
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--gap);
-}
-
 .stat {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -803,27 +755,8 @@ textarea {
   box-shadow: var(--shadow-2);
 }
 
-.stat-label {
-  font-size: 12px;
-  color: var(--text-3);
-}
-
-.stat-value {
-  font-size: 26px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  margin-top: 2px;
-}
-
-.stat-value small {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--text-3);
-  margin-left: 4px;
-}
-
 /* ==========================================================================
+   空态 / 加载 / 提示/* ==========================================================================
    列表
    ========================================================================== */
 
@@ -881,19 +814,6 @@ textarea {
 .mono {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
-}
-
-/* 工具条 */
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-s);
-  flex-wrap: wrap;
-  margin-bottom: var(--gap-l);
-}
-
-.toolbar .spacer {
-  flex: 1;
 }
 
 /* ==========================================================================
@@ -1005,11 +925,6 @@ textarea {
   align-items: center;
   gap: var(--gap-s);
 }
-.vstack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-s);
-}
 .grow {
   flex: 1;
 }
@@ -1032,9 +947,6 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.selectable {
-  user-select: text;
 }
 
 /* 主题水波切换 View Transition */

@@ -49,10 +49,6 @@ const ADAPTERS = new Map<string, SpiderAdapter>([
   [t4SpiderAdapter.id, t4SpiderAdapter]
 ])
 
-export function registerSpiderAdapter(adapter: SpiderAdapter): void {
-  ADAPTERS.set(adapter.id, adapter)
-}
-
 export function isSpiderSite(site: Pick<Site, 'type'>): boolean {
   return site.type === 'netdisk_spider' || site.type === 'js_spider' || site.type === 't4'
 }

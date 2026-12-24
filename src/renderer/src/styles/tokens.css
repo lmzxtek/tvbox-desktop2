@@ -10,7 +10,6 @@
   --bg: #ffffff;
   --bg-2: #f7f8fa;
   --bg-3: #f1f3f5;
-  --bg-hover: #f7f8fa;
   --surface: #ffffff;
   --surface-translucent: rgba(255, 255, 255, 0.86);
   --surface-overlay: rgba(255, 255, 255, 0.96);
@@ -68,7 +67,6 @@
 
   /* 内容区 */
   --poster-min: 148px;
-  --poster-ratio: 1.5; /* 宽/高 = 2:3 */
 
   /* 字体 */
   --font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
@@ -103,7 +101,6 @@
   --bg: #111318;
   --bg-2: #181b22;
   --bg-3: #222631;
-  --bg-hover: #1f232d;
   --surface: #181b22;
   --surface-translucent: rgba(17, 19, 24, 0.88);
   --surface-overlay: rgba(24, 27, 34, 0.96);

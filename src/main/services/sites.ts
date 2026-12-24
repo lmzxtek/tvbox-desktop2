@@ -87,12 +87,6 @@ export async function setSitesEnabled(keys: string[], enabled: boolean): Promise
   await writeOverrides(map)
 }
 
-export async function setSiteOrder(key: string, order: number): Promise<void> {
-  const map = await readOverrides()
-  map[key] = { ...(map[key] ?? {}), order }
-  await writeOverrides(map)
-}
-
 /** 合并全局 headers 规则与站点自身请求头 */
 export async function resolveHeader(site: Site, url: string): Promise<Record<string, string>> {
   const sources = await listSources()

@@ -231,36 +231,6 @@
 }
 
 /* ---------- 首页 ---------- */
-.hero {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  padding: var(--gap-xl);
-  background:
-    radial-gradient(1200px 200px at 0% 0%, var(--accent-soft), transparent 70%),
-    var(--surface);
-  margin-bottom: var(--gap-xl);
-}
-
-.hero-title {
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.hero-sub {
-  margin-top: 6px;
-  color: var(--text-2);
-  line-height: 1.75;
-  max-width: 720px;
-}
-
-.hero-actions {
-  margin-top: var(--gap-l);
-  display: flex;
-  gap: var(--gap-s);
-  flex-wrap: wrap;
-}
-
 .section {
   margin-top: var(--gap-xl);
 }
@@ -285,72 +255,11 @@
   gap: 4px;
 }
 
-/* 里程碑 */
-.milestones {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--gap);
-}
-
-.milestone {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-l);
-  padding: 14px var(--gap-l);
-  background: var(--surface);
-  transition: all var(--dur) var(--ease);
-}
-
-.milestone:hover {
-  box-shadow: var(--shadow-2);
-  border-color: var(--border-strong);
-}
-
-.milestone.done {
-  background: linear-gradient(180deg, var(--success-soft), var(--surface) 60%);
-  border-color: var(--border-strong);
-}
-
-.milestone.doing {
-  background: linear-gradient(180deg, var(--accent-soft), var(--surface) 60%);
-  border-color: var(--accent-border);
-}
-
-.milestone-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.milestone-code {
-  font-family: var(--font-num);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-2);
-}
-
-.milestone-title {
-  font-size: 13.5px;
-  font-weight: 600;
-}
-
-.milestone-desc {
-  font-size: 12px;
-  color: var(--text-3);
-  line-height: 1.65;
-}
-
 /* ---------- 影视源页 ---------- */
 .site-name {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.site-key {
-  font-family: var(--font-num);
-  font-size: 11px;
-  color: var(--text-4);
 }
 
 .filter-bar {
@@ -609,18 +518,7 @@
   padding: var(--gap-l);
 }
 
-.section-gap {
-  margin-top: var(--gap-l);
-}
-
 /* 分类目录：大类卡片 */
-.cat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
-  gap: var(--gap);
-  margin-bottom: var(--gap-xl);
-}
-
 .cat-card {
   display: flex;
   flex-direction: column;
@@ -644,25 +542,6 @@
 .cat-card.active {
   border-color: var(--accent);
   background: var(--accent-soft);
-}
-
-.cat-name {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.cat-card.active .cat-name {
-  color: var(--accent);
-}
-
-.cat-meta {
-  font-size: 12px;
-  color: var(--text-3);
-}
-
-.cat-bar {
-  margin-bottom: var(--gap-xl);
 }
 
 /* 选中大类之后出现的子分类条 */
@@ -1092,121 +971,6 @@
   margin-top: 2px;
 }
 
-.detail-alts {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding-top: 4px;
-}
-
-.detail-alts-jump {
-  font-size: 12px;
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.detail-alts-jump:hover {
-  text-decoration: underline;
-}
-
-/* ---------- 选择片源 ---------- */
-.source-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
-  gap: var(--gap-s);
-}
-
-.source-item {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-s);
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  background: var(--bg);
-  text-decoration: none;
-  color: inherit;
-  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
-}
-
-.source-item:hover {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-}
-
-.source-item.active {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-  cursor: default;
-}
-
-.source-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--bg-3);
-  color: var(--text-3);
-}
-
-.source-item:hover .source-icon {
-  background: var(--bg);
-  color: var(--accent);
-}
-
-.source-icon.on {
-  background: var(--accent);
-  color: #fff;
-}
-
-.source-main {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.source-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text);
-}
-
-.source-name .tag {
-  font-weight: 400;
-}
-
-/* 副行允许换到第二行：别名（「该源片名：…」）是这个卡片唯一能区分同名影片的信息，
-   压成一行加省略号就白给。 */
-.source-sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 6px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-3);
-  overflow: hidden;
-}
-
-.source-alias {
-  color: var(--text-4);
-  overflow-wrap: anywhere;
-}
-
-.source-go {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: 12px;
-  color: var(--accent);
-}
-
 .chip {
   text-decoration: none;
 }
@@ -1494,13 +1258,6 @@
 .player-sources {
   border-top: 1px solid var(--border);
   padding-top: 10px;
-}
-
-.player-sources-empty {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 
 .source-chips {

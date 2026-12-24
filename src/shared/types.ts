@@ -125,15 +125,6 @@ export interface ParseResult {
   subtitles?: SubtitleTrack[]
 }
 
-export interface ParseTestResult {
-  ok: boolean
-  ms: number
-  /** 测试时实际用的目标地址 */
-  target: string
-  url?: string
-  error?: string
-}
-
 
 export interface LiveSource {
   name: string
@@ -161,19 +152,19 @@ export interface ParsedConfig {
   raw: unknown
 }
 
-export interface ThemeConfig {
+interface ThemeConfig {
   accent?: string
   posterRatio?: number
   density?: 'comfortable' | 'compact'
 }
 
-export interface ExternalPlayerConfig {
+interface ExternalPlayerConfig {
   command?: string
   args?: string[]
   prefer?: string[]
 }
 
-export interface HomeConfig {
+interface HomeConfig {
   sections?: Array<{ title: string; site: string; typeId?: number | string }>
 }
 
@@ -249,28 +240,11 @@ export interface VodDetail extends Vod {
   netdiskNotices?: NetdiskShareNotice[]
 }
 
-export interface Category {
-  type_id: string | number
-  type_name: string
-}
-
-export interface VodPage {
-  page: number
-  pagecount: number
-  total: number
-  list: Vod[]
-}
-
-export interface LiveChannel {
+interface LiveChannel {
   name: string
   url: string
   group: string
   logo?: string
-}
-
-export interface LiveGroup {
-  name: string
-  channels: LiveChannel[]
 }
 
 /** 合并后的频道：同一个频道名在多个直播源里出现时，收成一张卡、卡上列多条线路 */
@@ -588,7 +562,7 @@ export interface SiteClass {
 }
 
 /** 一个站点在某个子分类下可查询的叶子分类 id */
-export interface CategorySiteIds {
+interface CategorySiteIds {
   siteKey: string
   siteName: string
   /** 该站点在这个子分类下的叶子分类 id */
