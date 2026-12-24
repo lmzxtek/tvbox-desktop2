@@ -422,10 +422,24 @@ export function Settings(): JSX.Element {
           <div className="settings-stack">
             <section className="setting-group">
               <div className="section-head">
-                <div className="section-title">广告过滤</div>
-                <div className="section-more">作用于内置播放器的 HLS (.m3u8) 点播流</div>
+                <div className="section-title">播放控制</div>
+                <div className="section-more">内置播放器行为偏好</div>
               </div>
               <div className="panel">
+                <div className="setting-row">
+                  <div className="setting-row-info">
+                    <div className="setting-row-title">播完自动连播下一集</div>
+                    <div className="setting-row-desc">
+                      当前集播放结束后在画面右下角倒计时 3 秒自动切换下一集，可随时取消或立即播放
+                    </div>
+                  </div>
+                  <div className="setting-row-ctrl">
+                    <Switch
+                      checked={settings.autoPlayNext ?? true}
+                      onChange={(next) => void updateSettings({ autoPlayNext: next })}
+                    />
+                  </div>
+                </div>
                 <div className="setting-row">
                   <div className="setting-row-info">
                     <div className="setting-row-title">自动过滤插播切片广告</div>

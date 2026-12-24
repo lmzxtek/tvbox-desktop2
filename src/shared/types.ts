@@ -428,6 +428,8 @@ export interface AppSettings {
   danmaku: DanmakuSettings
   /** 是否开启内置 HLS (.m3u8) 插播切片广告过滤 */
   filterAds?: boolean
+  /** 播完是否自动倒计时连播下一集 */
+  autoPlayNext?: boolean
 }
 
 export interface DanmakuSettings {

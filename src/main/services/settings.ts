@@ -31,7 +31,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     antiOverlap: true,
     modes: [0, 1, 2]
   },
-  filterAds: true
+  filterAds: true,
+  autoPlayNext: true
 }
 
 export async function getSettings(): Promise<AppSettings> {

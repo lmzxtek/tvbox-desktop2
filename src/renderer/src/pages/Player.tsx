@@ -1,5 +1,6 @@
 import Artplayer from 'artplayer'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type {
   DanmakuAnimeOption,
@@ -26,8 +27,79 @@ import {
   matchEpisodeIndex,
   pickPlayableLine
 } from '@/utils/media'
+import { normalizeName } from '@/utils/normalize'
 
 const PLAYBACK_TOAST_DURATION = 6000
+const DM_LOCK_STORAGE_KEY = 'tvbox_danmaku_locks'
+const DM_LOCK_MAX = 200
+const DM_SOURCE_LABEL: Record<DanmakuSource, string> = {
+  dandan: '自定义 API',
+  tencent: '腾讯视频',
+  bilibili: 'B站',
+  iqiyi: '爱奇艺',
+  youku: '优酷'
+}
+
+interface DanmakuLock {
+  animeId: string
+  source: DanmakuSource
+  title?: string
+  updatedAt: number
+}
+
+function readDanmakuLocks(): Record<string, DanmakuLock> {
+  try {
+    const raw = localStorage.getItem(DM_LOCK_STORAGE_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as unknown
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, DanmakuLock>)
+      : {}
+  } catch {
+    return {}
+  }
+}
+
+function getDanmakuLock(title: string): DanmakuLock | null {
+  const k = normalizeName(title)
+  if (!k) return null
+  return readDanmakuLocks()[k] ?? null
+}
+
+function setDanmakuLock(title: string, lock: Omit<DanmakuLock, 'updatedAt'>): DanmakuLock | null {
+  const k = normalizeName(title)
+  if (!k) return null
+  const map = readDanmakuLocks()
+  const entry: DanmakuLock = { ...lock, updatedAt: Date.now() }
+  delete map[k]
+  map[k] = entry
+  const keys = Object.keys(map)
+  if (keys.length > DM_LOCK_MAX) {
+    keys
+      .sort((a, b) => (map[a]?.updatedAt ?? 0) - (map[b]?.updatedAt ?? 0))
+      .slice(0, keys.length - DM_LOCK_MAX)
+      .forEach((old) => delete map[old])
+  }
+  try {
+    localStorage.setItem(DM_LOCK_STORAGE_KEY, JSON.stringify(map))
+  } catch {
+    /* ignore quota errors */
+  }
+  return entry
+}
+
+function removeDanmakuLock(title: string): void {
+  const k = normalizeName(title)
+  if (!k) return
+  const map = readDanmakuLocks()
+  if (!(k in map)) return
+  delete map[k]
+  try {
+    localStorage.setItem(DM_LOCK_STORAGE_KEY, JSON.stringify(map))
+  } catch {
+    /* ignore */
+  }
+}
 
 function originalPlayhead(art: Artplayer | null): number {
   return toOriginalHlsTime(art?.currentTime || 0, getHlsTimeCuts(art))
@@ -78,11 +150,11 @@ export function Player(): JSX.Element {
     danmakuItems: DanmakuItem[]
     pendingDanmakuToast: boolean
   } | null>(null)
-  const lockedAnimeRef = useRef<{
-    vodKey: string
-    animeId: string
-    source: DanmakuSource
-  } | null>(null)
+  const nextTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const autoPlayNextRef = useRef(true)
+  autoPlayNextRef.current = settings?.autoPlayNext !== false
+  const nextEpInfoRef = useRef<{ index: number; name: string }>({ index: -1, name: '' })
+  const goToNextRef = useRef<() => void>(() => undefined)
   const danmakuSettingsRef = useRef<DanmakuSettings>({
     enabled: true,
     apiBase: '',
@@ -129,11 +201,38 @@ export function Player(): JSX.Element {
   const [epReversed, setEpReversed] = useState(false)
   const [epGroupIndex, setEpGroupIndex] = useState(0)
   const [sideCollapsed, setSideCollapsed] = useState(false)
+  const [dmLocked, setDmLocked] = useState<DanmakuLock | null>(null)
+  const [playerHost, setPlayerHost] = useState<HTMLElement | null>(null)
+  const [nextCountdown, setNextCountdown] = useState<number | null>(null)
+
+  const clearNextCountdown = useCallback((): void => {
+    if (nextTimerRef.current) {
+      clearInterval(nextTimerRef.current)
+      nextTimerRef.current = null
+    }
+    setNextCountdown(null)
+  }, [])
 
   const detail = details[detailKey(siteKey, vodId)]
   const site = sites.find((s) => s.key === siteKey)
   const line = detail?.lines[lineIndex]
   const episode = line?.episodes[epIndex]
+  const nextEpisodeIdx = line && epIndex < line.episodes.length - 1 ? epIndex + 1 : -1
+  nextEpInfoRef.current = {
+    index: nextEpisodeIdx,
+    name: nextEpisodeIdx >= 0 ? line?.episodes[nextEpisodeIdx]?.name ?? `第 ${nextEpisodeIdx + 1} 集` : ''
+  }
+  goToNextRef.current = () => {
+    if (nextEpInfoRef.current.index < 0) return
+    navigate(
+      `/play/${encodeURIComponent(siteKey)}/${encodeURIComponent(vodId)}/${lineIndex}/${nextEpInfoRef.current.index}`,
+      { replace: true }
+    )
+  }
+
+  useEffect(() => {
+    setDmLocked(detail?.vod_name ? getDanmakuLock(detail.vod_name) : null)
+  }, [detail?.vod_name])
 
   const referer = useMemo(() => {
     const api = site?.api ?? ''
@@ -266,6 +365,7 @@ export function Player(): JSX.Element {
         resumedOnce = false
       }
       el.innerHTML = ''
+      setPlayerHost(null)
       art?.destroy(false)
       const fallbackToTranscode = (reason: string): boolean => {
         if (!fallbackTranscodeUrl || !alive) return false
@@ -325,6 +425,7 @@ export function Player(): JSX.Element {
         }
       })
       artRef.current = art
+      setPlayerHost(art.template?.$player ?? null)
 
       const applyResume = (): void => {
         if (!alive || !art || artRef.current !== art || resumedOnce || pendingResumeSec <= 0) return
@@ -365,7 +466,24 @@ export function Player(): JSX.Element {
       if (!pendingResumeSec) save(true)
       art.on('video:timeupdate', () => save())
       art.on('video:pause', () => save(true))
-      art.on('video:ended', () => save(true))
+      art.on('video:play', clearNextCountdown)
+      art.on('video:seeking', clearNextCountdown)
+      art.on('video:ended', () => {
+        save(true)
+        if (!alive || !autoPlayNextRef.current || nextEpInfoRef.current.index < 0) return
+        clearNextCountdown()
+        let left = 3
+        setNextCountdown(left)
+        nextTimerRef.current = setInterval(() => {
+          left -= 1
+          if (left <= 0) {
+            clearNextCountdown()
+            goToNextRef.current()
+          } else {
+            setNextCountdown(left)
+          }
+        }, 1000)
+      })
     }
 
     const boot = async (): Promise<void> => {
@@ -415,9 +533,11 @@ export function Player(): JSX.Element {
     void boot()
 
     return () => {
+      clearNextCountdown()
       save(true)
       alive = false
       artRef.current = null
+      setPlayerHost(null)
       art?.destroy(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -454,8 +574,7 @@ export function Player(): JSX.Element {
     setDmInfo({ count: 0, source: '', label: '' })
     const matchingToast = notify('正在匹配本集弹幕…', 'info', PLAYBACK_TOAST_DURATION)
 
-    const curVodKey = detailKey(siteKey, vodId)
-    const locked = lockedAnimeRef.current?.vodKey === curVodKey ? lockedAnimeRef.current : null
+    const locked = getDanmakuLock(title)
 
     void window.api.danmaku
       .match({
@@ -531,10 +650,14 @@ export function Player(): JSX.Element {
           animeId: anime.id
         })
         applyDanmakuResult(res)
-        lockedAnimeRef.current = {
-          vodKey: detailKey(siteKey, vodId),
-          animeId: anime.id,
-          source: anime.source
+        if (detail?.vod_name) {
+          setDmLocked(
+            setDanmakuLock(detail.vod_name, {
+              animeId: anime.id,
+              source: anime.source,
+              title: anime.title
+            })
+          )
         }
         if (res.ok) {
           notify(`已加载 ${res.items.length} 条弹幕（${anime.title} · ${epTitle}）`, 'success')
@@ -546,7 +669,7 @@ export function Player(): JSX.Element {
         setDmActionBusy(false)
       }
     },
-    [applyDanmakuResult, notify, siteKey, vodId]
+    [applyDanmakuResult, notify, detail?.vod_name]
   )
 
   const importLocalDm = useCallback(async (): Promise<void> => {
@@ -1067,6 +1190,28 @@ export function Player(): JSX.Element {
                 : dmInfo.error || '当前未加载弹幕，可搜索剧集或导入本地 XML 文件'}
             </div>
 
+            {dmLocked && detail?.vod_name ? (
+              <div
+                className="hstack fs-12 text-2"
+                style={{ justifyContent: 'space-between', gap: 8, marginBottom: 12 }}
+              >
+                <span className="truncate">
+                  已绑定剧目：<b>{dmLocked.title || dmLocked.animeId}</b>（{DM_SOURCE_LABEL[dmLocked.source] ?? dmLocked.source}）
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    removeDanmakuLock(detail.vod_name)
+                    setDmLocked(null)
+                    notify('已解除弹幕剧目绑定，下次换集将自动匹配', 'info')
+                  }}
+                >
+                  解除绑定
+                </button>
+              </div>
+            ) : null}
+
             <form
               className="hstack"
               style={{ gap: 8, marginBottom: 12 }}
@@ -1206,6 +1351,29 @@ export function Player(): JSX.Element {
           </div>
         </div>
       ) : null}
+      {playerHost && nextCountdown !== null && nextEpisodeIdx >= 0
+        ? createPortal(
+            <div className="player-next-toast" role="status">
+              <span>
+                {nextCountdown}s 后播放下一集：{nextEpInfoRef.current.name}
+              </span>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={clearNextCountdown}>
+                取消
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => {
+                  clearNextCountdown()
+                  goToNextRef.current()
+                }}
+              >
+                立即播放
+              </button>
+            </div>,
+            playerHost
+          )
+        : null}
     </div>
   )
 }
