@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
+import { ScrollFab } from '@/components/ScrollFab'
 import { VodCard } from '@/components/VodCard'
 import { Icon } from '@/components/icons'
 import { mergeResults, useApp } from '@/store/useApp'
@@ -30,41 +31,6 @@ export function Search(): JSX.Element {
   const [siteFilter, setSiteFilter] = useState<string | null>(() =>
     savedSearchUi.wd === wdParam ? savedSearchUi.siteFilter : null
   )
-  const [scrollBtns, setScrollBtns] = useState({ top: false, bottom: false })
-  const stopScrollAnimRef = useRef<(() => void) | null>(null)
-
-  useEffect(() => () => stopScrollAnimRef.current?.(), [])
-
-  function smoothJump(toBottom: boolean): void {
-    const el = document.querySelector<HTMLElement>('.app-content')
-    if (!el) return
-    stopScrollAnimRef.current?.()
-    const start = el.scrollTop
-    const startAt = performance.now()
-    const duration = 260
-    let raf = 0
-    const stop = (): void => {
-      cancelAnimationFrame(raf)
-      el.removeEventListener('wheel', stop)
-      el.removeEventListener('pointerdown', stop)
-      if (stopScrollAnimRef.current === stop) stopScrollAnimRef.current = null
-    }
-    stopScrollAnimRef.current = stop
-    el.addEventListener('wheel', stop, { passive: true })
-    el.addEventListener('pointerdown', stop, { passive: true })
-    const step = (now: number): void => {
-      const t = Math.min(1, (now - startAt) / duration)
-      const target = toBottom ? Math.max(0, el.scrollHeight - el.clientHeight) : 0
-      const eased = 1 - (1 - t) ** 3
-      el.scrollTop = t < 1 ? start + (target - start) * eased : target
-      if (t < 1) {
-        raf = requestAnimationFrame(step)
-      } else {
-        stop()
-      }
-    }
-    raf = requestAnimationFrame(step)
-  }
 
   const usable = useMemo(
     () => sites.filter((s) => s.enabled && s.searchable && !s.unsupported),
@@ -101,34 +67,21 @@ export function Search(): JSX.Element {
 
   // 在 DOM 卸载前同步记录滚动位置，并在返回绘制前同步恢复，避免卸载后容器高度坍塌把 scrollTop 归零覆盖
   useLayoutEffect(() => {
-    if (!wdParam) {
-      setScrollBtns({ top: false, bottom: false })
-      return
-    }
+    if (!wdParam) return
     const container = document.querySelector('.app-content')
     if (!container) return
     let alive = true
-    const syncBtns = (): void => {
-      const top = container.scrollTop > 360
-      const bottom = container.scrollHeight - container.clientHeight - container.scrollTop > 360
-      setScrollBtns((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }))
-    }
     const isSameKeyword = savedSearchUi.wd === wdParam
     const isForced = forceToken > 0 && forceToken !== savedSearchUi.handledForce
     const targetTop = isSameKeyword && !isForced ? savedSearchUi.scrollTop : 0
     if (targetTop > 0) {
       container.scrollTop = targetTop
       requestAnimationFrame(() => {
-        if (alive) {
-          container.scrollTop = targetTop
-          syncBtns()
-        }
+        if (alive) container.scrollTop = targetTop
       })
     }
-    syncBtns()
     const onScroll = (): void => {
       savedSearchUi.scrollTop = container.scrollTop
-      syncBtns()
     }
     container.addEventListener('scroll', onScroll, { passive: true })
     return () => {
@@ -161,19 +114,6 @@ export function Search(): JSX.Element {
   const failedSites = search.results.filter((r) => !r.ok)
   const hitCount = okSites.reduce((sum, r) => sum + r.list.length, 0)
   const progressTotal = search.total || usable.length
-
-  // 搜索结果陆续返回或切换站点筛选后内容高度变化，刷新回顶/到底按钮显隐
-  useEffect(() => {
-    if (!wdParam) return
-    const container = document.querySelector('.app-content')
-    if (!container) return
-    const raf = requestAnimationFrame(() => {
-      const top = container.scrollTop > 360
-      const bottom = container.scrollHeight - container.clientHeight - container.scrollTop > 360
-      setScrollBtns((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }))
-    })
-    return () => cancelAnimationFrame(raf)
-  }, [wdParam, visible.length, failedSites.length])
 
   function clearResults(): void {
     savedSearchUi.wd = ''
@@ -349,36 +289,7 @@ export function Search(): JSX.Element {
             </details>
           ) : null}
 
-          <div className="scroll-fab-group">
-            <button
-              type="button"
-              className={`scroll-fab-btn ${scrollBtns.top ? '' : 'is-hidden'}`}
-              aria-label="回到顶部"
-              aria-hidden={!scrollBtns.top}
-              tabIndex={scrollBtns.top ? 0 : -1}
-              title="回到顶部"
-              onClick={(e) => {
-                e.currentTarget.blur()
-                smoothJump(false)
-              }}
-            >
-              <Icon name="arrow-up" size={16} />
-            </button>
-            <button
-              type="button"
-              className={`scroll-fab-btn ${scrollBtns.bottom ? '' : 'is-hidden'}`}
-              aria-label="滚动到底部"
-              aria-hidden={!scrollBtns.bottom}
-              tabIndex={scrollBtns.bottom ? 0 : -1}
-              title="滚动到底部"
-              onClick={(e) => {
-                e.currentTarget.blur()
-                smoothJump(true)
-              }}
-            >
-              <Icon name="arrow-down" size={16} />
-            </button>
-          </div>
+          <ScrollFab />
         </>
       )}
     </div>

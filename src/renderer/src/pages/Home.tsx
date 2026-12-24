@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
 import { Poster } from '@/components/Poster'
+import { ScrollFab } from '@/components/ScrollFab'
 import { VodCard } from '@/components/VodCard'
 import { Icon } from '@/components/icons'
 import { mergeResults, useApp } from '@/store/useApp'
@@ -37,6 +38,30 @@ export function Home({ autoOpenPicker = false, onPickerAutoOpened }: HomeProps =
 
   const [pickerOpen, setPickerOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
+  const pickerRef = useRef<HTMLDivElement | null>(null)
+  const pickerBtnRef = useRef<HTMLButtonElement | null>(null)
+
+  useEffect(() => {
+    if (!pickerOpen) return
+    const onPointerDown = (e: MouseEvent): void => {
+      const target = e.target as Node
+      if (pickerRef.current?.contains(target) || pickerBtnRef.current?.contains(target)) return
+      setPickerOpen(false)
+    }
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setPickerOpen(false)
+        pickerBtnRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [pickerOpen])
 
   const homeSupportedSites = useMemo(
     () =>
@@ -237,6 +262,7 @@ export function Home({ autoOpenPicker = false, onPickerAutoOpened }: HomeProps =
 
         <div className="home-top-actions">
           <button
+            ref={pickerBtnRef}
             type="button"
             className={`btn btn-sm ${pickerOpen ? 'btn-primary' : ''}`}
             disabled={switching}
@@ -271,7 +297,7 @@ export function Home({ autoOpenPicker = false, onPickerAutoOpened }: HomeProps =
       </div>
 
       {pickerOpen ? (
-        <div className="panel home-source-picker">
+        <div ref={pickerRef} className="panel home-source-picker">
           <div className="home-source-picker-head">
             <div>
               <div className="fs-13" style={{ fontWeight: 600 }}>
@@ -517,6 +543,8 @@ export function Home({ autoOpenPicker = false, onPickerAutoOpened }: HomeProps =
               </div>
             </details>
           ) : null}
+
+          <ScrollFab />
         </>
       )}
     </div>
