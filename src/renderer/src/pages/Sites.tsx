@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Site, SiteType } from '@shared/types'
 import { SITE_TYPE_LABEL, SITE_TYPE_TAG } from '@shared/siteLabels'
+import { ConfirmModal } from '@/components/ConfirmModal'
 import { Switch } from '@/components/Switch'
 import { EmptyState } from '@/components/EmptyState'
 import { Icon } from '@/components/icons'
@@ -8,6 +9,7 @@ import { useApp } from '@/store/useApp'
 import { useScrollMemory } from '@/utils/useScrollMemory'
 
 const TYPE_ORDER: SiteType[] = ['netdisk_spider', 'js_spider', 't4', 3, 4, 1, 0, 2]
+const TEST_CONCURRENCY = 4
 
 /** 会话内跨路由往返保留筛选条件与滚动位置 */
 const savedSitesUi = {
@@ -30,6 +32,19 @@ export function Sites(): JSX.Element {
   const [onlyEnabled, setOnlyEnabled] = useState(() => savedSitesUi.onlyEnabled)
   const [testing, setTesting] = useState<Record<string, boolean>>({})
   const [health, setHealth] = useState<Record<string, { ok: boolean; text: string }>>({})
+  const [batchTest, setBatchTest] = useState<{ done: number; total: number } | null>(null)
+  const [confirmDisable, setConfirmDisable] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const batchCancelRef = useRef(false)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      batchCancelRef.current = true
+    }
+  }, [])
 
   useEffect(() => {
     savedSitesUi.kw = kw
@@ -66,28 +81,70 @@ export function Sites(): JSX.Element {
     })
   }, [sites, kw, typeFilter, sourceFilter, onlyEnabled])
 
-  async function test(site: Site): Promise<void> {
+  async function test(site: Site, options?: { silent?: boolean }): Promise<boolean> {
     setTesting((t) => ({ ...t, [site.key]: true }))
     try {
       const result = await window.api.sites.test(site.key)
+      if (!mountedRef.current) return result.ok
       setHealth((h) => ({
         ...h,
         [site.key]: { ok: result.ok, text: result.ok ? `${result.ms}ms · ${result.message}` : result.message }
       }))
-      if (!result.ok) notify(`${site.name}：${result.message}`, 'warn')
+      if (!result.ok && !options?.silent) notify(`${site.name}：${result.message}`, 'warn')
+      return result.ok
     } finally {
-      setTesting((t) => {
-        const next = { ...t }
-        delete next[site.key]
-        return next
-      })
+      if (mountedRef.current) {
+        setTesting((t) => {
+          const next = { ...t }
+          delete next[site.key]
+          return next
+        })
+      }
     }
   }
 
   async function testAllVisible(): Promise<void> {
+    if (batchTest) {
+      batchCancelRef.current = true
+      return
+    }
     const targets = filtered.filter((s) => !s.unsupported && s.enabled)
-    for (const site of targets) await test(site)
-    notify(`已测试 ${targets.length} 个站点`, 'success')
+    if (!targets.length) {
+      notify('当前列表没有可测试的已启用站点', 'info')
+      return
+    }
+    batchCancelRef.current = false
+    let cursor = 0
+    let done = 0
+    let okCount = 0
+    let failCount = 0
+    setBatchTest({ done: 0, total: targets.length })
+    try {
+      const worker = async (): Promise<void> => {
+        while (cursor < targets.length && !batchCancelRef.current) {
+          const site = targets[cursor++]
+          const ok = await test(site, { silent: true })
+          done += 1
+          if (ok) okCount += 1
+          else failCount += 1
+          if (mountedRef.current) setBatchTest({ done, total: targets.length })
+        }
+      }
+      await Promise.all(
+        Array.from({ length: Math.min(TEST_CONCURRENCY, targets.length) }, worker)
+      )
+      if (!mountedRef.current) return
+      if (batchCancelRef.current) {
+        notify(`已取消测试：已完成 ${done}/${targets.length}`, 'info')
+      } else {
+        notify(
+          `测试完成：${okCount} 个正常${failCount ? `，${failCount} 个失败` : ''}`,
+          failCount ? 'warn' : 'success'
+        )
+      }
+    } finally {
+      if (mountedRef.current) setBatchTest(null)
+    }
   }
 
   const enabledKeys = filtered.filter((s) => s.enabled).map((s) => s.key)
@@ -125,12 +182,20 @@ export function Sites(): JSX.Element {
             <Icon name="refresh" size={14} /> 刷新列表
           </button>
           <button type="button" className="btn btn-sm" onClick={() => void testAllVisible()}>
-            <Icon name="check" size={14} /> 测试当前列表
+            {batchTest ? (
+              <>
+                <span className="spin" /> 取消测试 ({batchTest.done}/{batchTest.total})
+              </>
+            ) : (
+              <>
+                <Icon name="check" size={14} /> 测试当前列表
+              </>
+            )}
           </button>
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => void setSitesEnabled(enabledKeys, false)}
+            onClick={() => setConfirmDisable(true)}
             disabled={!enabledKeys.length}
           >
             全部禁用
@@ -143,7 +208,26 @@ export function Sites(): JSX.Element {
           <span className="search-icon">
             <Icon name="search" size={15} />
           </span>
-          <input value={kw} placeholder="搜索站点名称 / key / 接口" onChange={(e) => setKw(e.target.value)} />
+          <input
+            ref={searchRef}
+            value={kw}
+            placeholder="搜索站点名称 / key / 接口"
+            onChange={(e) => setKw(e.target.value)}
+          />
+          {kw ? (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label="清空搜索词"
+              title="清空"
+              onClick={() => {
+                setKw('')
+                searchRef.current?.focus()
+              }}
+            >
+              <Icon name="close" size={13} />
+            </button>
+          ) : null}
         </div>
 
         <div className="chips">
@@ -262,6 +346,16 @@ export function Sites(): JSX.Element {
           ) : null}
         </div>
       </div>
+
+      {confirmDisable ? (
+        <ConfirmModal
+          title="全部禁用"
+          desc={`确定禁用当前列表中的 ${enabledKeys.length} 个已启用站点吗？禁用后将不会参与首页推荐与聚合搜索。`}
+          confirmLabel="全部禁用"
+          onConfirm={() => void setSitesEnabled(enabledKeys, false)}
+          onCancel={() => setConfirmDisable(false)}
+        />
+      ) : null}
     </div>
   )
 }
