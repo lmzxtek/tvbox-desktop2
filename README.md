@@ -3,7 +3,7 @@
 [![Version](https://img.shields.io/badge/version-v1.0.7-2563EB)](CHANGELOG.md)
 [![License](https://img.shields.io/github/license/hgtuj5688/tvbox-desktop?color=16A34A)](LICENSE)
 
-纯白极简的 Windows 桌面影视聚合客户端。兼容 TVBox 配置订阅与原生 4K 网盘蜘蛛源，主打开箱即用的桌面交互、原画直连与内置弹幕。
+极简的 Windows 桌面影视聚合客户端。兼容 TVBox 配置订阅与原生 4K 网盘蜘蛛源，支持深浅色主题、开箱即用的桌面交互、原画直连与内置弹幕。
 
 > 本仓库基于 [hgtuj5688/tvbox-desktop](https://github.com/hgtuj5688/tvbox-desktop) 进行二次开发，感谢原作者的开源贡献。
 
