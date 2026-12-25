@@ -1,0 +1,42 @@
+{
+  "name": "tvbox-tauri",
+  "version": "1.0.7",
+  "description": "TVBox Desktop - 纯 Rust + TypeScript 实现的 Tauri v2 桌面影视聚合客户端",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck:web && vite build",
+    "typecheck": "npm run typecheck:web",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "rust:check": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "tauri:build:msi": "tauri build --bundles msi",
+    "tauri:build:nsis": "tauri build --bundles nsis"
+  },
+  "dependencies": {
+    "@tauri-apps/plugin-clipboard-manager": "^2.3.0",
+    "@tauri-apps/plugin-dialog": "^2.1.0",
+    "artplayer": "^5.4.0",
+    "artplayer-plugin-danmuku": "^5.3.0",
+    "hls.js": "^1.7.3",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-router-dom": "^7.18.4",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/cli": "^2.0.0",
+    "@types/node": "^26.6.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "rollup-plugin-visualizer": "^7.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^7.3.6"
+  }
+}

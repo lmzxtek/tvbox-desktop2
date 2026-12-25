@@ -1,0 +1,124 @@
+# ==========================================================================
+# TVBox Desktop (tvbox-tauri) — 技术框架与忽略规则
+# ==========================================================================
+# 技术栈与版本要求（与 package.json / src-tauri/Cargo.toml / CI 保持一致）：
+#   外壳：Tauri v2（tauri / tauri-build 2.x，Windows WebView2，无 Electron/Node sidecar）
+#   宿主：Rust >= 1.77，edition 2021；tokio 1 / reqwest 0.12(rustls-tls) /
+#         serde 1 / scraper 0.20 / hyper 1 / regex 1 / encoding_rs 0.8
+#   渲染：React 19.3 / react-dom 19.3 / react-router-dom 7.18(HashRouter) /
+#         zustand 5.0 / TypeScript 7.0 / Vite 7.3 / @vitejs/plugin-react 5.2
+#   播放：ArtPlayer 5.4 / artplayer-plugin-danmuku 5.3 / hls.js 1.7
+#   Tauri 插件：opener / dialog / clipboard-manager / window-state（均 2.x）
+#   构建环境：Node.js >= 22（CI 固定 22，npm ci）、稳定版 Rust 工具链
+#
+# 架构分层与依赖方向：
+#   1. 共享契约层 src/shared/：types.ts（Vod/Site/VodDetail 等）、ipc.ts（通道常量与
+#      PASSTHROUGH_CHANNELS 白名单）、siteLabels.ts、liveUrl.ts；供渲染层与业务约定对齐。
+#   2. 渲染层 src/renderer/src/：main.tsx 入口（HashRouter + 主题预加载 + installApiBridge），
+#      App.tsx 路由，pages/（Home/Search/Detail/Player/Live/Library/Sites/Settings），
+#      components/（VodCard/Poster/TopBar/Sidebar/Toasts 等），store/useApp.ts（Zustand 全局状态），
+#      utils/（detailRoute/media/normalize/format/artplayer/hlsAds/useScrollMemory）。
+#   3. 桥接层 src/renderer/src/api-bridge.ts：以 @tauri-apps/api/core 的 invoke('passthrough')
+#      与 listen() 构造 window.api；流式搜索走 search_run 命令 + search:progress 事件。
+#   4. 原生宿主 src-tauri/src/：lib.rs（Tauri Builder、插件注册、invoke_handler、退出落盘），
+#      commands.rs（原生命令与 passthrough 白名单分发），window.rs（置顶/外部链接），
+#      env.rs（便携 data/ 目录定位）。
+#   5. Rust 业务服务 src-tauri/src/services/：config/sources/sites/settings（配置源适配与站点归一化）、
+#      cms/html/common/util/http（请求与解析基础）、search/category/home/detail/spider（内容聚合）、
+#      parse/stream_resolve/local_proxy/player（播放解析与本地 HTTP 代理）、live/live_health（直播与探活）、
+#      danmaku（弹幕）、library（收藏与历史）、store（JSON 防抖原子写）、updates（更新）。
+#   依赖方向：renderer -> shared；renderer -> api-bridge -> Tauri invoke -> commands.rs -> services；
+#   所有业务在 Tauri 单进程内执行，不依赖 Bun/Node 外部运行时或辅助进程。
+#
+# 关键配置要求：
+#   - src-tauri/tauri.conf.json：frontendDist=../dist、devUrl=http://127.0.0.1:1780、
+#     beforeDevCommand=npm run dev、beforeBuildCommand=npm run build、titleBarStyle=Overlay、
+#     CSP（connect-src 需含 ipc:/http://ipc.localhost/127.0.0.1:* 与 http(s) 上游）、
+#     assetProtocol 关闭、打包目标 nsis/msi。
+#   - src-tauri/capabilities/default.json：仅 main 窗口，core:default +
+#     clipboard-manager:allow-write-text + dialog:allow-open 最小权限。
+#   - vite.config.ts：root=src/renderer、outDir=../dist、manualChunks 分包
+#     （react-vendor / player-vendor / tauri-vendor / vendor）、server 固定 127.0.0.1:1780
+#     （避开 Windows Hyper-V/WSL2 动态保留端口 1338-1437）。
+#   - tsconfig.web.json：ES2022/ESNext/bundler、strict、jsx=react-jsx、paths @/* 与 @shared/*。
+#   - src-tauri/env.rs：便携 data/ 以 exe 位置锚定，可用 TVBOX_APP_ROOT 覆盖。
+#
+# 开发 / 构建 / 部署 / CI：
+#   开发：npm ci -> npm run dev（Vite 1780）-> npm run typecheck / test / rust:check -> npm run tauri:dev；
+#   构建：npm run build（tsc --noEmit + vite build -> dist/），npm run tauri:build
+#         （Rust release profile：lto=true、opt-level="s"、panic=abort、strip=true，产出 nsis/msi）；
+#   部署：绿色便携形态，exe 与 data/ 同目录；首次启动不内置站点内容，需导入订阅或本地 JSON；
+#         Windows 依赖 WebView2 运行时；发布包 *.exe/*.zip/*.7z 不入库；
+#   CI：.github/workflows/ci.yml（windows-latest，Node 22 + stable Rust，
+#       npm ci -> typecheck -> build -> cargo check -> cargo test）。
+
+# --- Dependencies ---
+node_modules/
+# Keep package-lock.json (lockfile) in version control
+
+# --- Build output (Vite: root=src/renderer, outDir=../dist) ---
+dist/
+dist-ssr/
+out/
+build/
+*.tsbuildinfo
+
+# --- Rust / Tauri build output (Cargo: src-tauri/target, Tauri gen schemas) ---
+src-tauri/target/
+src-tauri/gen/
+
+# --- Runtime data (generated at runtime, not source) ---
+# data/ 为便携运行时目录（见 src-tauri/src/env.rs），以 exe 位置锚定，不入库
+# data/
+data/*.log
+# User-generated runtime state（store.rs 防抖原子写）
+data/feishu.json
+data/history.json
+data/live-health.json
+data/settings.json
+data/sites.json
+data/sources.json
+# store.rs 原子写临时文件与损坏配置备份（{name}.tmp-<pid>-<ts> / *.corrupt-<ts>）
+data/*.tmp-*
+data/*.corrupt-*
+# Keep built-in preset source as a version-controlled default
+!data/presets/
+
+# --- Environment variables ---
+.env
+.env.*
+!.env.example
+
+# --- Logs ---
+*.log
+logs/
+
+# --- OS / editor temporary files ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+*~
+
+# --- IDE / editor configs (except shared settings) ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+
+# --- Misc ---
+*.local
+coverage/
+.cache/
+node_modules
+
+# --- Release bundles (tauri build: nsis/msi/portable zip) ---
+*.7z
+*.zip
+*.exe
+
+.screenshots/
+live-health.tmp*
+history.tmp*

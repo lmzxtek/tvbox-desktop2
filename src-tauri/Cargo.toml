@@ -1,0 +1,51 @@
+[package]
+name = "tvbox-tauri"
+version = "1.0.7"
+description = "TVBox Desktop - 纯 Rust + TypeScript 实现的桌面影视聚合客户端"
+authors = ["tvbox-tauri"]
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "tvbox_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-window-state = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", features = ["json", "rustls-tls", "stream"] }
+anyhow = "1"
+thiserror = "1"
+# 纯 Rust 业务后端依赖（替代原 Bun/Node sidecar）
+scraper = { version = "0.20", default-features = false }
+encoding_rs = "0.8"
+regex = "1"
+url = "2"
+percent-encoding = "2"
+hyper = { version = "1", features = ["full"] }
+hyper-util = { version = "0.1", features = ["full"] }
+http-body-util = "0.1"
+bytes = "1"
+futures-util = "0.3"
+flate2 = "1"
+base64 = "0.22"
+md-5 = "0.10"
+rand = "0.8"
+uuid = { version = "1", features = ["v4"] }
+chrono = "0.4"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
