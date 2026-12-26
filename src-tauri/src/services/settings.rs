@@ -24,7 +24,7 @@ fn default_settings() -> Value {
         },
         "window": { "width": 1440, "height": 900 },
         "danmaku": {
-            "enabled": true,
+            "enabled": false,
             "apiBase": "",
             "opacity": 0.8,
             "fontSize": 22,
@@ -108,8 +108,8 @@ pub async fn get_settings(state: &AppState) -> Value {
     Value::Object(out)
 }
 
-pub async fn save_settings(state: &AppState, patch: &Value) -> Value {
+pub async fn save_settings(state: &AppState, patch: &Value) -> Result<Value, String> {
     let next = merge_object(&get_settings(state).await, patch);
-    state.store.write(NAME, next.clone()).await;
-    next
+    state.store.write(NAME, next.clone()).await?;
+    Ok(next)
 }

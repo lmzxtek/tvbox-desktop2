@@ -524,14 +524,14 @@ export function Settings(): JSX.Element {
               <div className="panel">
                 <div className="setting-row">
                   <div className="setting-row-info">
-                    <div className="setting-row-title">默认开启弹幕展示</div>
+                    <div className="setting-row-title">开启弹幕功能</div>
                     <div className="setting-row-desc">
-                      点播起播时自动匹配并展示弹幕，播放页内仍可随时开关与调节样式
+                      默认关闭，不自动读取弹幕；手动开启后点播将自动匹配并展示弹幕，也可随时关闭与调节样式
                     </div>
                   </div>
                   <div className="setting-row-ctrl">
                     <Switch
-                      checked={settings.danmaku?.enabled ?? true}
+                      checked={settings.danmaku?.enabled ?? false}
                       onChange={(next) =>
                         void updateSettings({ danmaku: { ...settings.danmaku, enabled: next } })
                       }

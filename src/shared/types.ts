@@ -372,7 +372,7 @@ export interface AdFilterConfig {
 }
 
 export interface DanmakuSettings {
-  /** 是否默认开启弹幕展示 */
+  /** 是否开启弹幕功能（默认 false；关闭时不自动读取或展示弹幕） */
   enabled: boolean
   /** 自定义弹幕服务根地址（兼容弹弹play v2 / danmu_api）；留空则使用内置 B站弹幕 */
   apiBase: string

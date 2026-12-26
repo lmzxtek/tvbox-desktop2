@@ -136,7 +136,7 @@ pub async fn dispatch(
     match channel {
         // ── 设置 ──
         "settings:get" => Ok(settings::get_settings(state).await),
-        "settings:set" => Ok(settings::save_settings(state, &arg("patch")).await),
+        "settings:set" => settings::save_settings(state, &arg("patch")).await,
 
         // ── 配置源 ──
         "sources:list" => sources::list_sources(state).await.map(Value::Array),

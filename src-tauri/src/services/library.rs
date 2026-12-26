@@ -141,7 +141,7 @@ pub async fn toggle_favorite(state: &AppState, input: &Map<String, Value>) -> Re
         list.push(Value::Object(item));
         true
     };
-    state.store.write(FAVORITES, Value::Array(list)).await;
+    state.store.write(FAVORITES, Value::Array(list)).await?;
     let mut out = obj();
     out.insert("favorited".into(), Value::Bool(favorited));
     Ok(Value::Object(out))
@@ -150,12 +150,12 @@ pub async fn toggle_favorite(state: &AppState, input: &Map<String, Value>) -> Re
 pub async fn remove_favorite(state: &AppState, key: &str) -> Result<(), String> {
     let list = read_favorites(state).await;
     let next: Vec<Value> = list.into_iter().filter(|f| row_key(f) != key).collect();
-    state.store.write(FAVORITES, Value::Array(next)).await;
+    state.store.write(FAVORITES, Value::Array(next)).await?;
     Ok(())
 }
 
 pub async fn clear_favorites(state: &AppState) -> Result<(), String> {
-    state.store.write(FAVORITES, Value::Array(Vec::new())).await;
+    state.store.write(FAVORITES, Value::Array(Vec::new())).await?;
     Ok(())
 }
 
@@ -195,7 +195,7 @@ pub async fn record_history(state: &AppState, input: &Map<String, Value>) -> Res
     list.insert(0, Value::Object(next));
     list.sort_by(|a, b| updated_at(b).cmp(&updated_at(a)));
     list.truncate(MAX_HISTORY);
-    state.store.write(HISTORY, Value::Array(list)).await;
+    state.store.write(HISTORY, Value::Array(list)).await?;
     Ok(())
 }
 
@@ -205,11 +205,11 @@ pub async fn remove_history_group(state: &AppState, key: &str) -> Result<(), Str
         .into_iter()
         .filter(|h| normalize_name(&get(h, "name").map(jstr).unwrap_or_default()) != key)
         .collect();
-    state.store.write(HISTORY, Value::Array(next)).await;
+    state.store.write(HISTORY, Value::Array(next)).await?;
     Ok(())
 }
 
 pub async fn clear_history(state: &AppState) -> Result<(), String> {
-    state.store.write(HISTORY, Value::Array(Vec::new())).await;
+    state.store.write(HISTORY, Value::Array(Vec::new())).await?;
     Ok(())
 }

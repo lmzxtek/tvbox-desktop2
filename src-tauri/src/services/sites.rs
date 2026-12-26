@@ -35,8 +35,8 @@ async fn read_overrides(state: &AppState) -> Map<String, Value> {
     data.as_object().cloned().unwrap_or_else(obj)
 }
 
-async fn write_overrides(state: &AppState, map: &Map<String, Value>) {
-    state.store.write(NAME, Value::Object(map.clone())).await;
+async fn write_overrides(state: &AppState, map: &Map<String, Value>) -> Result<(), String> {
+    state.store.write(NAME, Value::Object(map.clone())).await
 }
 
 async fn save_health(state: &AppState, key: &str, ms: i64) {
@@ -45,7 +45,7 @@ async fn save_health(state: &AppState, key: &str, ms: i64) {
     let mut ov = obj();
     ov.insert("health".into(), Value::from(ms));
     map.insert(key.to_string(), merge_object(&existing, &Value::Object(ov)));
-    write_overrides(state, &map).await;
+    let _ = write_overrides(state, &map).await;
 }
 
 fn locale_fold(input: &str) -> String {
@@ -148,8 +148,8 @@ pub async fn set_site_enabled(state: &AppState, key: &str, enabled: bool) -> Res
     let mut patch = obj();
     patch.insert("enabled".into(), Value::Bool(enabled));
     map.insert(key.to_string(), merge_object(&base, &Value::Object(patch)));
-    write_overrides(state, &map).await;
-    Ok(())
+    write_overrides(state, &map).await
+
 }
 
 pub async fn set_sites_enabled(state: &AppState, keys: &[Value], enabled: bool) -> Result<(), String> {
@@ -161,8 +161,8 @@ pub async fn set_sites_enabled(state: &AppState, keys: &[Value], enabled: bool) 
         patch.insert("enabled".into(), Value::Bool(enabled));
         map.insert(k, merge_object(&base, &Value::Object(patch)));
     }
-    write_overrides(state, &map).await;
-    Ok(())
+    write_overrides(state, &map).await
+
 }
 
 fn insert_header(map: &mut HashMap<String, String>, key: String, val: String) {

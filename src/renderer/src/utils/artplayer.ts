@@ -387,6 +387,17 @@ export function loadArtDanmaku(art: Artplayer | null, items: DanmakuItem[]): voi
   void plugin.load()
 }
 
+/** 同步弹幕层显示状态（仅在状态确实变化时调用 show/hide，避免重复触发设置回写） */
+export function setDanmakuVisible(art: Artplayer | null, visible: boolean): void {
+  if (!art) return
+  const plugin = (art.plugins as Record<string, unknown>)['artplayerPluginDanmuku'] as
+    | DanmukuPlugin
+    | undefined
+  if (!plugin || plugin.isHide === !visible) return
+  if (visible) plugin.show()
+  else plugin.hide()
+}
+
 export function createArt(el: HTMLDivElement, opts: ArtOptions): Artplayer {
   const hls = isHls(opts.url)
   const proxyMatch = /^(http:\/\/127\.0\.0\.1:\d+)\/stream\/([a-f0-9]{16,64})(?:\/|$)/i.exec(opts.url)

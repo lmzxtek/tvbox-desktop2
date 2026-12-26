@@ -537,7 +537,7 @@ async fn record_stat(state: &AppState, url: &str, a: &Value) {
         }
     }
     map.insert(url.to_string(), Value::Object(cur));
-    state.store.write(STATS, stats).await;
+    let _ = state.store.write(STATS, stats).await;
 }
 
 /// 把一个播放地址变成「真的能播的地址」。

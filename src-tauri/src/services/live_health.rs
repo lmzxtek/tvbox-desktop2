@@ -233,7 +233,7 @@ pub async fn get_health(state: &AppState) -> Result<Value, String> {
 }
 
 pub async fn clear_health(state: &AppState) -> Result<Value, String> {
-    state.store.write(STORE, Value::Object(obj())).await;
+    state.store.write(STORE, Value::Object(obj())).await?;
     Ok(Value::Object(obj()))
 }
 
@@ -316,7 +316,7 @@ pub async fn probe_lines(state: &AppState, urls: &[Value], options: &Value) -> R
             store_map.insert(todo[i].clone(), Value::Object(h));
         }
         store = Value::Object(store_map.clone());
-        state.store.write(STORE, store.clone()).await;
+        state.store.write(STORE, store.clone()).await?;
     } else {
         store = Value::Object(store_map);
     }

@@ -45,9 +45,9 @@ pub fn app_info(_app: AppHandle) -> Value {
             },
             {
                 "layer": "数据层",
-                "tech": "JSON 文件 (data/)",
+                "tech": "JSON 文件（便携 data/ 或系统用户数据目录）",
                 "path": "data/",
-                "desc": "settings.json / sources.json / sites.json / history.json"
+                "desc": "settings.json / sources.json / sites.json / history.json，实际位置见上方用户数据目录"
             }
         ],
     })

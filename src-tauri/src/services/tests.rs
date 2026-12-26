@@ -138,20 +138,98 @@ fn live_parsing() {
     assert_eq!(chs[0]["group"], "电影");
 }
 
-#[tokio::test]
-async fn store_read_write_flush() {
-    let dir = std::env::temp_dir().join(format!("tvbox-store-test-{}", std::process::id()));
+/// 序列化修改 TVBOX_APP_ROOT 的测试，避免并行测试互相覆盖环境变量。
+static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+async fn with_app_root<T, F>(f: F) -> T
+where
+    F: FnOnce(std::path::PathBuf) -> std::pin::Pin<Box<dyn std::future::Future<Output = T>>>,
+{
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = std::env::temp_dir().join(format!("tvbox-store-test-{}-{}", std::process::id(), util::now_ms()));
     let prev = std::env::var("TVBOX_APP_ROOT").ok();
     std::env::set_var("TVBOX_APP_ROOT", &dir);
-    let store = store::Store::new();
-    store.write("unit-test", json!({ "a": 1, "list": [1, 2, 3] })).await;
-    assert_eq!(store.read("unit-test", json!({})).await, json!({ "a": 1, "list": [1, 2, 3] }));
-    store.flush_all().await;
-    let on_disk = std::fs::read_to_string(dir.join("data/unit-test.json")).unwrap();
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&on_disk).unwrap(), json!({ "a": 1, "list": [1, 2, 3] }));
-    let _ = std::fs::remove_dir_all(&dir);
+    let result = f(dir.clone()).await;
     match prev {
         Some(p) => std::env::set_var("TVBOX_APP_ROOT", p),
         None => std::env::remove_var("TVBOX_APP_ROOT"),
     }
+    let _ = std::fs::remove_dir_all(&dir);
+    result
+}
+
+#[tokio::test]
+async fn danmaku_disabled_by_default() {
+    with_app_root(|_| Box::pin(async {
+        let state = super::AppState::new();
+        let settings = settings::get_settings(&state).await;
+        assert_eq!(settings["danmaku"]["enabled"], false);
+        let saved = settings::save_settings(&state, &json!({ "danmaku": { "enabled": true } })).await.unwrap();
+        assert_eq!(saved["danmaku"]["enabled"], true);
+        assert_eq!(settings::get_settings(&state).await["danmaku"]["enabled"], true);
+    })).await;
+}
+
+#[tokio::test]
+async fn store_read_write_flush() {
+    with_app_root(|dir| Box::pin(async move {
+        let store = store::Store::new();
+        store.write("unit-test", json!({ "a": 1, "list": [1, 2, 3] })).await.unwrap();
+        assert_eq!(store.read("unit-test", json!({})).await, json!({ "a": 1, "list": [1, 2, 3] }));
+        store.flush_all().await;
+        let on_disk = std::fs::read_to_string(dir.join("data/unit-test.json")).unwrap();
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&on_disk).unwrap(), json!({ "a": 1, "list": [1, 2, 3] }));
+    })).await;
+}
+
+#[tokio::test]
+async fn store_persists_across_restarts_and_concurrent_writes() {
+    with_app_root(|dir| Box::pin(async move {
+        let store = store::Store::new();
+        let cfg = json!({ "theme": "dark", "danmaku": { "enabled": false, "opacity": 0.5 } });
+        store.write("settings", cfg.clone()).await.unwrap();
+
+        // 并发写多个键与同一键，全部应立即落盘且不互相覆盖
+        let mut tasks = Vec::new();
+        for i in 0..8 {
+            let s = store.clone();
+            tasks.push(tokio::spawn(async move {
+                s.write(&format!("key-{i}"), json!({ "i": i })).await.unwrap();
+            }));
+        }
+        for i in 0..8 {
+            let s = store.clone();
+            tasks.push(tokio::spawn(async move {
+                s.write("same-key", json!({ "seq": i })).await.unwrap();
+            }));
+        }
+        for t in tasks { t.await.unwrap(); }
+
+        // 模拟进程重启：全新的 Store 实例必须能从磁盘读回配置
+        let restarted = store::Store::new();
+        assert_eq!(restarted.read("settings", json!({})).await, cfg);
+        for i in 0..8 {
+            assert_eq!(restarted.read(&format!("key-{i}"), json!({})).await, json!({ "i": i }));
+        }
+        assert!(dir.join("data/settings.json").exists());
+        assert!(dir.join("data/same-key.json").exists());
+    })).await;
+}
+
+#[tokio::test]
+async fn store_reports_write_failure() {
+    with_app_root(|dir| Box::pin(async move {
+        // 把 data 路径占成一个普通文件，使 create_dir_all 失败
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("data"), b"not a dir").unwrap();
+        let store = store::Store::new();
+        let err = store.write("settings", json!({ "theme": "dark" })).await.unwrap_err();
+        assert!(err.contains("settings.json"), "{err}");
+
+        // 恢复目录权限后，退出兜底落盘应能补写脏数据
+        std::fs::remove_file(dir.join("data")).unwrap();
+        store.flush_all_sync();
+        let saved = std::fs::read_to_string(dir.join("data/settings.json")).unwrap();
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&saved).unwrap(), json!({ "theme": "dark" }));
+    })).await;
 }

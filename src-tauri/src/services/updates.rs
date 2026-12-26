@@ -133,6 +133,6 @@ pub async fn dismiss_startup_update(state: &AppState, current_version: &str) -> 
     let mut m = obj();
     set_str(&mut m, "version", version);
     m.insert("at".into(), Value::from(now_ms()));
-    state.store.write(DISMISS_STORE, Value::Object(m)).await;
+    state.store.write(DISMISS_STORE, Value::Object(m)).await?;
     Ok(())
 }

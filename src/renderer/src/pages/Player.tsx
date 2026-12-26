@@ -16,7 +16,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { Poster } from '@/components/Poster'
 import { Icon } from '@/components/icons'
 import { detailKey, useApp } from '@/store/useApp'
-import { createArt, getHlsTimeCuts, loadArtDanmaku } from '@/utils/artplayer'
+import { createArt, getHlsTimeCuts, loadArtDanmaku, setDanmakuVisible } from '@/utils/artplayer'
 import { formatClock } from '@/utils/format'
 import { toFilteredHlsTime, toOriginalHlsTime } from '@/utils/hlsAds'
 import {
@@ -165,7 +165,7 @@ export function Player(): JSX.Element {
   const nextEpInfoRef = useRef<{ index: number; name: string }>({ index: -1, name: '' })
   const goToNextRef = useRef<() => void>(() => undefined)
   const danmakuSettingsRef = useRef<DanmakuSettings>({
-    enabled: true,
+    enabled: false,
     apiBase: '',
     opacity: 0.8,
     fontSize: 22,
@@ -428,8 +428,11 @@ export function Player(): JSX.Element {
             notify(`已加载 ${count} 条弹幕`, 'success', PLAYBACK_TOAST_DURATION)
           },
           onSettingsChange: (patch) => {
-            const next = { ...danmakuSettingsRef.current, ...patch }
+            const prev = danmakuSettingsRef.current
+            const next = { ...prev, ...patch }
             danmakuSettingsRef.current = next
+            const enabledChanged = patch.enabled !== undefined && patch.enabled !== prev.enabled
+            if (!enabledChanged && Object.keys(patch).every((k) => k === 'enabled')) return
             void updateSettings({ danmaku: next })
           }
         },
@@ -656,15 +659,20 @@ export function Player(): JSX.Element {
     })
   }, [playbackPath])
 
-  // 后台异步自动匹配当前集弹幕，不阻塞视频起播
+  // 弹幕默认关闭：开关变化时仅同步弹幕层可见性，不重建播放器
+  useEffect(() => {
+    setDanmakuVisible(artRef.current, settings?.danmaku?.enabled === true)
+  }, [settings?.danmaku?.enabled, playbackPath])
+
+  // 仅在用户手动开启弹幕后，后台异步自动匹配当前集弹幕，不阻塞视频起播
   useEffect(() => {
     const title = detail?.vod_name?.trim()
     const playback = playbackRef.current
     if (!title || !episode?.url || !playback) return
 
-    // 前置校验：弹幕全局开关关闭时，完全终止自动加载
-    // 不发起任何弹幕资源请求、不初始化弹幕渲染组件；手动触发逻辑不受影响
-    if (settings?.danmaku?.enabled === false) {
+    // 前置校验：弹幕功能未开启时不发起任何弹幕资源请求、不加载弹幕数据；
+    // 用户手动开启后本 effect 会重新执行并触发匹配
+    if (settings?.danmaku?.enabled !== true) {
       playback.danmakuItems = []
       playback.pendingDanmakuToast = false
       loadArtDanmaku(artRef.current, [])
@@ -1080,7 +1088,7 @@ export function Player(): JSX.Element {
               <Icon name={settings?.filterAds === false ? 'ban' : 'shield'} size={15} />
             </button>
             {/* 弹幕：纯图标（仅弹幕功能开启时显示） */}
-            {settings?.danmaku?.enabled !== false ? (
+            {settings?.danmaku?.enabled === true ? (
               <button
                 type="button"
                 className="btn btn-icon btn-sm"

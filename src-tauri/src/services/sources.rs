@@ -52,9 +52,10 @@ fn set_site_source_name(parsed: &mut Value, name: &str) {
     }
 }
 
-async fn save_sources(state: &AppState, list: Vec<Value>) {
-    *state.sources.lock().await = list.clone();
-    state.store.write(NAME, Value::Array(list)).await;
+async fn save_sources(state: &AppState, list: Vec<Value>) -> Result<(), String> {
+    state.store.write(NAME, Value::Array(list.clone())).await?;
+    *state.sources.lock().await = list;
+    Ok(())
 }
 
 /// 启动时用上次成功的原始配置回填缓存，做到「首屏不等网络」。
@@ -68,7 +69,7 @@ pub async fn hydrate(state: &AppState) -> Result<(), String> {
         .cloned()
         .collect();
     if cleaned.len() != raw.len() {
-        save_sources(state, cleaned.clone()).await;
+        save_sources(state, cleaned.clone()).await?;
     } else {
         *state.sources.lock().await = cleaned.clone();
     }
@@ -165,7 +166,7 @@ pub async fn add_source(state: &AppState, input: &Map<String, Value>) -> Result<
 
     let mut list = state.sources.lock().await.clone();
     list.push(source.clone());
-    save_sources(state, list).await;
+    save_sources(state, list).await?;
     crate::services::clear_derived_caches(state);
     Ok(source)
 }
@@ -208,7 +209,7 @@ pub async fn update_source(state: &AppState, id: &str, patch: &Value) -> Result<
     }
     let mut list = list;
     list[pos] = next.clone();
-    save_sources(state, list).await;
+    save_sources(state, list).await?;
     crate::services::clear_derived_caches(state);
     Ok(next)
 }
@@ -220,7 +221,7 @@ pub async fn remove_source(state: &AppState, id: &str) -> Result<(), String> {
         .into_iter()
         .filter(|item| get(item, "id").map(jstr).unwrap_or_default() != id)
         .collect();
-    save_sources(state, next).await;
+    save_sources(state, next).await?;
     state.parsed_cache.lock().await.remove(id);
     state.pending_syncs.lock().await.remove(id);
     crate::services::clear_derived_caches(state);
@@ -300,7 +301,7 @@ pub async fn sync_source(state: &AppState, id: &str, only_enabled: bool) -> Resu
     }
     let mut list = list;
     list[pos] = next.clone();
-    save_sources(state, list).await;
+    save_sources(state, list).await?;
     crate::services::clear_derived_caches(state);
     Ok(Some(next))
 }

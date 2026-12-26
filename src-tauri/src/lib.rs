@@ -17,6 +17,8 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .setup(|app| {
+            // 必须在任何配置读写之前确定数据目录（安装版回退到用户数据目录）
+            crate::env::init(&app.handle());
             let state = services::AppState::new();
             let boot = state.clone();
             tauri::async_runtime::spawn(async move {
@@ -43,7 +45,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building TVBox Desktop")
         .run(|app_handle, event| {
-            if let RunEvent::ExitRequested { .. } = event {
+            if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit { .. }) {
                 if let Some(state) = app_handle.try_state::<services::AppState>() {
                     state.shutdown_on_exit();
                 }
